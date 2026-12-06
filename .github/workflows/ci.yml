@@ -1,0 +1,127 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    name: py${{ matrix.python }} contract checks
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Import and version
+        run: |
+          python -c "import sglalign; assert sglalign.__version__ == '6.0.0', sglalign.__version__"
+
+      - name: Public surface
+        run: |
+          python - <<'PY'
+          import sglalign
+          required = [
+              "CompareEngine", "CompareConfig", "Pipeline", "Document", "RunContext",
+              "Aligner", "hybrid_similarity", "hybriddetail",
+              "splitsents", "splitparas", "countparas",
+              "compute_cmi", "merged_cmi", "build_para_sent_map",
+          ]
+          missing = [name for name in required if not hasattr(sglalign, name)]
+          assert not missing, missing
+          for module in ("kernel", "metrics", "contracts", "pipeline", "plugins",
+                         "similarity", "aligner", "diff", "worddiff", "magnitude",
+                         "segmentation", "chardiff"):
+              assert hasattr(sglalign, module), module
+          print("surface ok")
+          PY
+
+      - name: Kernel invariants
+        run: |
+          python - <<'PY'
+          import numpy as np
+          from sglalign import CompareEngine
+          from sglalign.plugins.reorder import monotone_backbone
+
+          engine = CompareEngine()
+          # bag is order-invariant, hybrid is not
+          assert engine.sim("abcde", "edcba", "bag") == 1.0
+          assert engine.sim("abcde", "abcde") == 1.0
+          assert engine.sim("abcde", "edcba") < engine.sim("abcde", "edcba", "bag")
+          # one matrix per (metric, source, target)
+          engine.matrix(["a", "b"], ["a", "b"], "bag")
+          engine.matrix(["a", "b"], ["a", "b"], "bag")
+          stats = engine.stats()
+          assert (stats["cache_misses"], stats["cache_hits"]) == (1, 1), stats
+          # backbone properties
+          assert monotone_backbone(np.eye(3), 0.3) == [(0, 0), (1, 1), (2, 2)]
+          assert len(monotone_backbone(np.eye(3)[::-1], 0.3)) == 1
+          print("kernel ok")
+          PY
+
+      - name: Reordering opt-in
+        run: |
+          python - <<'PY'
+          from sglalign import Aligner, hybrid_similarity
+          from sglalign.plugins import reorder_pipeline, run
+
+          src = ["a1", "b2", "c3", "d4"]
+          tgt = ["d4", "a1", "b2", "c3"]
+          legacy = Aligner().reorderalign(src, tgt, hybrid_similarity)
+          modern = Aligner().reorderalign(src, tgt, hybrid_similarity, modern=True)
+          assert sum(p.is_shuffled for p in legacy.pairs) == 4
+          assert sum(p.is_shuffled for p in modern.pairs) == 1
+          assert len(modern.moves.moves) == 1
+
+          art = run(reorder_pipeline(), "a。b。c。", "c。a。b。")
+          assert art.moves.reorder_ratio > 0
+          assert art.alignment.moves is not None
+          print("reorder ok")
+          PY
+
+      - name: Source hygiene
+        run: |
+          python - <<'PY'
+          import pathlib
+          bad = []
+          for path in pathlib.Path("src").rglob("*.py"):
+              for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                  if any(ord(ch) > 127 for ch in line):
+                      bad.append(f"{path}:{lineno}")
+          assert not bad, bad
+          print("ascii ok")
+          PY
+
+      - name: Documentation links
+        run: |
+          python - <<'PY'
+          import pathlib, re
+          root = pathlib.Path(".")
+          broken = []
+          for md in list((root / "docs").rglob("*.md")) + [root / "README.md"]:
+              text = md.read_text(encoding="utf-8")
+              for match in re.finditer(r"\]\(([^)\s#]+\.md)(#[^)]*)?\)", text):
+                  target = match.group(1)
+                  if not (md.parent / target).resolve().exists():
+                      broken.append(f"{md} -> {target}")
+          assert not broken, broken
+          print("links ok")
+          PY

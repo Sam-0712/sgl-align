@@ -10,9 +10,6 @@ from sglalign.plugins.render import sentence_blocks
 
 SimilarityFunc = Callable[[Any, Any], float]
 
-# Legacy private name.
-_char_sim = char_similarity
-
 __all__ = [
     "CharLevelAligner", "chardiff", "char_similarity", "richdiff",
     "SimilarityFunc", "DiffBlock", "CharDiff",

@@ -11,12 +11,6 @@ Sim = Callable[[Any, Any], float]
 _STATES = {'M': 0, 'X': 1, 'Y': 2}
 
 
-def _sim_chunk(si: Any, chunk: list[Any], sim: Sim, offset: int = 0) -> np.ndarray:
-    """Legacy parallel worker; kept for import compatibility."""
-    from sglalign.kernel import _score_chunk
-
-    return _score_chunk(si, list(chunk), sim)
-
 
 class Aligner:
     """Needleman-Wunsch aligner with affine gap penalties."""

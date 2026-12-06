@@ -125,7 +125,7 @@ class SentenceRenderPlugin:
 # Word level
 
 
-def _char_diff(src: Optional[str], tgt: Optional[str]) -> list[CharDiff]:
+def char_diff(src: Optional[str], tgt: Optional[str]) -> list[CharDiff]:
     if src is None:
         return [CharDiff(None, c, "insert") for c in (tgt or "")]
     if tgt is None:
@@ -161,7 +161,7 @@ def word_blocks(pairs: list[AlignedPair]) -> list[WordDiffBlock]:
             elif p.source and p.target:
                 blocks.append(WordDiffBlock("modify", p.source, p.target,
                                             [p.source], [p.target],
-                                            _char_diff(p.source, p.target)))
+                                            char_diff(p.source, p.target)))
             i += 1
             continue
 
@@ -194,7 +194,7 @@ def word_blocks(pairs: list[AlignedPair]) -> list[WordDiffBlock]:
                 tgt_text = "".join(tgt_words)
                 blocks.append(WordDiffBlock("modify", src_text, tgt_text,
                                             src_words, tgt_words,
-                                            _char_diff(src_text, tgt_text)))
+                                            char_diff(src_text, tgt_text)))
                 i = j
             else:
                 while i < j:
@@ -205,21 +205,21 @@ def word_blocks(pairs: list[AlignedPair]) -> list[WordDiffBlock]:
                         if cp.source and not cp.target:
                             blocks.append(WordDiffBlock(
                                 "delete", cp.source, None, [cp.source], [],
-                                _char_diff(cp.source, None)))
+                                char_diff(cp.source, None)))
                         elif cp.target and not cp.source:
                             blocks.append(WordDiffBlock(
                                 "insert", None, cp.target, [], [cp.target],
-                                _char_diff(None, cp.target)))
+                                char_diff(None, cp.target)))
                     i += 1
         else:
             if p.source:
                 blocks.append(WordDiffBlock("delete", p.source, None,
                                             [p.source], [],
-                                            _char_diff(p.source, None)))
+                                            char_diff(p.source, None)))
             if p.target:
                 blocks.append(WordDiffBlock("insert", None, p.target,
                                             [], [p.target],
-                                            _char_diff(None, p.target)))
+                                            char_diff(None, p.target)))
             i += 1
 
     return blocks
@@ -346,7 +346,8 @@ class WordRenderPlugin:
 
 
 __all__ = [
-    "sentence_blocks", "word_blocks", "detect_word_moves",
+    "sentence_blocks", "word_blocks", "char_diff",
+    "detect_word_moves",
     "detect_word_moves_exact",
     "SentenceRenderPlugin", "WordRenderPlugin",
 ]

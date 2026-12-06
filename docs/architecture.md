@@ -50,7 +50,6 @@ src/sglalign/          implementation
   magnitude.py         facade: change magnitude        (was sglcmi)
   chardiff.py          character diff
   plugins/             segment, align, reorder, render, measure
-src/core/              deprecated import shim, no implementation
 ```
 
 ## Layers

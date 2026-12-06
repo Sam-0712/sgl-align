@@ -4,10 +4,13 @@
 !.gitignore
 !LICENSE
 !README.md
+!pyproject.toml
 !docs/
 !docs/**
 !src/
 !src/**
+!.github/
+!.github/**
 
 # Development notes (migration log, test strategy, research archive) are local.
 docs/dev/
@@ -20,6 +23,9 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .ipynb_checkpoints/
+*.egg-info/
+build/
+dist/
 
-# The regression harness is intentionally untracked (see docs/design/testing.md).
+# The regression harness is intentionally untracked (docs/dev/testing.md).
 tests/

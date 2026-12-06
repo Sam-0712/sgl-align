@@ -3,8 +3,8 @@
 A text comparison toolkit for Chinese texts, built around one comparison kernel
 and five plugins. Pure Python with NumPy acceleration.
 
-Version **6.0.0** -- the 5.x API is preserved, including the old `core.*`
-import paths.
+Version **6.0.0** -- the public 5.x function names and signatures are preserved;
+modules live under `sglalign`.
 
 ---
 
@@ -67,7 +67,9 @@ Presets: `sentence_pipeline()`, `reorder_pipeline()`,
 
 ### Legacy calls
 
-All 5.x entry points still work unchanged:
+The 5.x function names and signatures are unchanged; only the module paths
+moved (`sglsim -> similarity`, `sglalign -> aligner`, `sgldiff -> diff`,
+`sgltext -> segmentation`, `sglword -> worddiff`, `sglcmi -> magnitude`).
 
 ```python
 from sglalign import Aligner, hybrid_similarity, splitsents
@@ -76,10 +78,6 @@ from sglalign.worddiff import word_align
 
 words = word_align("夏日的余温尚未散尽", "夏天的余热尚未散尽")
 ```
-
-The historical module names remain importable through a shim, so
-`from core.sglsim import hybrid_similarity` and `from core.sglword import
-word_align` keep working. New code should import `sglalign.*`.
 
 ## What is inside
 

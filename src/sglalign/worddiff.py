@@ -1,4 +1,4 @@
-"""Word-level alignment facade over the word pipeline."""
+"""Word-level alignment facade over the word pipeline (docs/paper/04)."""
 
 from __future__ import annotations
 
@@ -10,18 +10,11 @@ from sglalign.kernel import CompareEngine
 from sglalign.pipeline import Document, Pipeline, RunContext
 from sglalign.plugins.align import AlignPlugin
 from sglalign.plugins.render import (
-    WordRenderPlugin, detect_word_moves, detect_word_moves_exact, word_blocks,
-    _char_diff,
+    WordRenderPlugin, char_diff, word_blocks,
 )
 from sglalign.plugins.segment import (
-    Segmenter, WordSegmentPlugin, default_word_segmenter, split_punctuation,
+    Segmenter, WordSegmentPlugin, default_word_segmenter,
 )
-
-# Deprecated aliases.
-_default_segment = default_word_segmenter
-_split_punct = split_punctuation
-_detect_word_moves = detect_word_moves_exact
-_merge_pairs = word_blocks
 
 __all__ = ["word_align", "Segmenter", "default_word_segmenter", "word_blocks"]
 
@@ -50,10 +43,10 @@ def word_align(
         return WordDiffResult(blocks=[])
     if not sw:
         return WordDiffResult(blocks=[
-            WordDiffBlock("insert", None, tgt, [], tw, _char_diff(None, tgt))])
+            WordDiffBlock("insert", None, tgt, [], tw, char_diff(None, tgt))])
     if not tw:
         return WordDiffResult(blocks=[
-            WordDiffBlock("delete", src, None, sw, [], _char_diff(src, None))])
+            WordDiffBlock("delete", src, None, sw, [], char_diff(src, None))])
 
     cfg = CompareConfig(gap_open=gap_open, gap_extend=gap_extend, mm_th=mm_th)
     engine = CompareEngine(cfg)
