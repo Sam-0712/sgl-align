@@ -1,0 +1,9 @@
+# Ignore everything by default; whitelist code and project metadata only.
+*
+
+!.gitignore
+!README.md
+!LICENSE
+!src/
+!src/core/
+!src/core/*.py
