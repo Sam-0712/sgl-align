@@ -1,40 +1,25 @@
-"""
-core.sglalign -- Needleman-Wunsch global alignment (NumPy + affine gap + Myers-Miller).
-
-Core API:
-  align(seq1, seq2, sim) -- default Myers-Miller (O(min(N,M)) space)
-  align(seq1, seq2, sim, linear=False) -- full matrix NW (O(N*M) space)
-  alignfb(seq1, seq2, sim) -- forward-backward (full matrix only)
-  with_matrices(seq1, seq2, sim) -- full matrix for viz / debug
-"""
+"""Needleman-Wunsch alignment with affine gaps."""
 
 from __future__ import annotations
 
-from concurrent.futures import ProcessPoolExecutor, as_completed
 from typing import Any, Callable
-import math
 import numpy as np
 
-from core._types import AlignedPair, AlignmentResult, ShuffleGroup
+from sglalign._types import AlignedPair, AlignmentResult, ShuffleGroup
 
 Sim = Callable[[Any, Any], float]
 _STATES = {'M': 0, 'X': 1, 'Y': 2}
 
 
-class Aligner:
-    """Needleman-Wunsch global aligner with affine gap penalties.
+def _sim_chunk(si: Any, chunk: list[Any], sim: Sim, offset: int = 0) -> np.ndarray:
+    """Legacy parallel worker; kept for import compatibility."""
+    from sglalign.kernel import _score_chunk
 
-    Parameters
-    ----------
-    gap_open : float, default -1.5
-    gap_extend : float, default -0.2
-    mm_th : float, default 0.2
-        Mismatch threshold -- similarity below this is treated as a mismatch.
-    linear : bool, default True
-        Use Myers-Miller linear-space algorithm.
-    n_workers : int | None, default None
-        Number of ProcessPoolExecutor workers (None = serial).
-    """
+    return _score_chunk(si, list(chunk), sim)
+
+
+class Aligner:
+    """Needleman-Wunsch aligner with affine gap penalties."""
 
     def __init__(self, gap_open=-1.5, gap_extend=-0.2,
                  mm_th=0.2, linear: bool = True,
@@ -150,7 +135,36 @@ class Aligner:
 
     # ========== Reorder-aware alignment ==========
 
-    def reorderalign(self, seq1: list[Any], seq2: list[Any], sim: Sim, threshold: float = 0.3) -> AlignmentResult:
+    def reorderalign(self, seq1: list[Any], seq2: list[Any], sim: Sim,
+                     threshold: float = 0.3,
+                     modern: bool = False) -> AlignmentResult:
+        """Reorder-aware alignment; ``modern=True`` selects the plugin implementation."""
+        if not modern:
+            return self._reorderalign_legacy(seq1, seq2, sim, threshold)
+
+        from sglalign._types import Segments
+        from sglalign.contracts import Artifacts, CompareConfig
+        from sglalign.kernel import CompareEngine
+        from sglalign.metrics import FunctionMetric
+        from sglalign.pipeline import Document, RunContext
+        from sglalign.plugins.reorder import ReorderPlugin
+
+        cfg = CompareConfig(gap_open=self.gap_open, gap_extend=self.gap_extend,
+                            mm_th=self.mm_th, backbone_th=threshold,
+                            move_th=threshold, n_workers=self.n_workers)
+        engine = CompareEngine(cfg)
+        engine.register(FunctionMetric("caller_sim", sim))
+        textual = all(isinstance(x, str) for x in list(seq1) + list(seq2))
+        plugin = ReorderPlugin(
+            match_metric="bag" if textual else "caller_sim",
+            edit_metric="caller_sim")
+        art = Artifacts()
+        art.segments = Segments(list(seq1), list(seq2), "sentence")
+        plugin.run(RunContext(engine=engine, config=cfg), art, Document("", ""))
+        return art.alignment
+
+    def _reorderalign_legacy(self, seq1, seq2, sim, threshold) -> AlignmentResult:
+        """5.x greedy matching; frozen for compatibility."""
         n, m = len(seq1), len(seq2)
         sm = self._sim_mat(seq1, seq2, sim)
         matches = self._greedy(sm, threshold)
@@ -190,45 +204,31 @@ class Aligner:
         )
 
     def _sim_mat(self, seq1, seq2, sim) -> np.ndarray:
-        """Compute similarity matrix -- supports ProcessPoolExecutor parallelization."""
-        n, m = len(seq1), len(seq2)
-        mat = np.zeros((n, m))
+        """Dense similarity matrix (delegates to the kernel's implementation)."""
+        from sglalign.kernel import similarity_matrix
 
-        if self.n_workers is not None and self.n_workers >= 2:
-            # Parallel mode: split seq2 into chunks per worker
-            with ProcessPoolExecutor(max_workers=self.n_workers) as executor:
-                futures = {}
-                chunk_size = max(1, m // self.n_workers)
-                for i, s1 in enumerate(seq1):
-                    for chunk_start in range(0, m, chunk_size):
-                        chunk_end = min(chunk_start + chunk_size, m)
-                        chunk = seq2[chunk_start:chunk_end]
-                        future = executor.submit(_sim_chunk, s1, chunk, sim, chunk_start)
-                        futures[(i, chunk_start)] = future
-                for (i, chunk_start), future in futures.items():
-                    chunk_end = min(chunk_start + chunk_size, m)
-                    mat[i, chunk_start:chunk_end] = future.result()
-        else:
-            # Serial mode (original logic)
-            for i, s1 in enumerate(seq1):
-                mat[i] = [sim(s1, s2) for s2 in seq2]
-        return mat
+        return similarity_matrix(seq1, seq2, sim, self.n_workers)
 
     @staticmethod
     def _greedy(sim_mat: np.ndarray, th: float) -> list[tuple[int, int, float]]:
+        """5.x greedy one-to-one matching; frozen for compatibility."""
         n, m = sim_mat.shape
-        items = [(i, j, float(sim_mat[i, j])) for i in range(n) for j in range(m) if sim_mat[i, j] >= th]
+        items = [(i, j, float(sim_mat[i, j])) for i in range(n) for j in range(m)
+                 if sim_mat[i, j] >= th]
         items.sort(key=lambda x: -x[2])
         matches: list[tuple[int, int, float]] = []
         used_s, used_t = set(), set()
         for i, j, s in items:
             if i not in used_s and j not in used_t:
                 matches.append((i, j, s))
-                used_s.add(i); used_t.add(j)
+                used_s.add(i)
+                used_t.add(j)
         return matches
 
     @staticmethod
-    def _shuffle_grp(matches: list[tuple[int, int, float]], tseq: list[int]) -> list[ShuffleGroup]:
+    def _shuffle_grp(matches: list[tuple[int, int, float]],
+                     tseq: list[int]) -> list[ShuffleGroup]:
+        """5.x contiguous-run grouping; frozen for compatibility."""
         if len(matches) < 2:
             return []
         exp = sorted(tseq)
@@ -241,7 +241,8 @@ class Aligner:
                 grps[-1].append(k)
             else:
                 grps.append([k])
-        return [ShuffleGroup([matches[k][0] for k in g], [matches[k][1] for k in g])
+        return [ShuffleGroup([matches[k][0] for k in g],
+                             [matches[k][1] for k in g])
                 for g in grps if len(g) >= 2]
 
     # ========== Backtrace (full matrix) ==========
@@ -420,8 +421,3 @@ class _Vectors:
     __slots__ = ('M', 'X', 'Y')
     def __init__(self, M, X, Y):
         self.M = M; self.X = X; self.Y = Y
-
-
-def _sim_chunk(si: Any, chunk: list[Any], sim: Sim, offset: int = 0) -> np.ndarray:
-    """Parallel worker: compute similarity of si against a chunk."""
-    return np.array([sim(si, sj) for sj in chunk], dtype=np.float64)

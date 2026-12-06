@@ -1,8 +1,8 @@
-"""core.sgltext -- text segmentation (paragraph + sentence)."""
+"""Paragraph and sentence segmentation primitives."""
 
 import re
 
-# ── paragraph ───────────────────────────────────────────────────────────
+# -- paragraph -----------------------------------------------------------
 
 
 def splitparas(text: str) -> list[str]:
@@ -24,7 +24,7 @@ def countparas(text: str) -> int:
     return len(splitparas(text))
 
 
-# ── sentence ────────────────────────────────────────────────────────────
+# -- sentence ------------------------------------------------------------
 
 _SENT_SPLIT_RE = re.compile(
     r'([\u3002\uff01\uff1f.!?\u2026]+'

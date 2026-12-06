@@ -1,9 +1,25 @@
-# Ignore everything by default; whitelist code and project metadata only.
+# Deny-by-default: the repository tracks source, documentation and metadata
+# only.  Everything else -- tests, caches, local experiments -- stays local.
 *
-
 !.gitignore
-!README.md
 !LICENSE
+!README.md
+!docs/
+!docs/**
 !src/
-!src/core/
-!src/core/*.py
+!src/**
+
+# Development notes (migration log, test strategy, research archive) are local.
+docs/dev/
+
+# Byte-compiled files and tool caches never enter the history.
+*.pyc
+*.pyo
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# The regression harness is intentionally untracked (see docs/design/testing.md).
+tests/

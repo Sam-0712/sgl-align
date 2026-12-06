@@ -1,33 +1,45 @@
-"""
-core -- text similarity & alignment toolkit
+"""Deprecated compatibility shim: use :mod:`sglalign` instead.
 
-Sub-modules:
-    sglsim   hybrid similarity (hybrid_similarity)
-    sglalign sentence / character-level NW alignment
-    sgldiff  character-level diff
-    sgltext  paragraph + sentence segmentation
-    sglword  word-level alignment (jieba)
-    sglcmi   Change Magnitude Index computation
+The implementation moved to ``src/sglalign``; this module only registers import
+aliases so that ``from core.sglsim import ...`` keeps working.  No code lives
+here.
 """
 
-from core._types import (
-    SimilarityResult, AlignedPair, AlignmentResult,
-    ShuffleGroup, CharDiff, DiffBlock, RichDiffResult,
-    WordDiffBlock, WordDiffResult, CMIResult,
-)
+import importlib
+import sys
 
-from core import sglsim, sglalign, sgldiff, sgltext, sglword, sglcmi
-from core.sglsim import hybrid_similarity, hybriddetail
-from core.sglalign import Aligner
-from core.sgltext import splitsents, splitparas, countparas
-from core.sglcmi import compute_cmi, merged_cmi, build_para_sent_map
+import sglalign as _pkg
 
-__all__ = [
-    "sglsim", "sglalign", "sgldiff", "sgltext", "sglword", "sglcmi",
-    "SimilarityResult", "AlignedPair", "AlignmentResult",
-    "ShuffleGroup", "CharDiff", "DiffBlock", "RichDiffResult",
-    "WordDiffBlock", "WordDiffResult", "CMIResult",
-    "hybrid_similarity", "hybriddetail", "Aligner",
-    "splitsents", "splitparas", "countparas",
-    "compute_cmi", "merged_cmi", "build_para_sent_map",
-]
+for _name, _value in vars(_pkg).items():
+    if not _name.startswith("__"):
+        globals()[_name] = _value
+
+#: ``core.<old>`` -> ``sglalign.<new>``
+_ALIASES = {
+    "_types": "_types",
+    "contracts": "contracts",
+    "kernel": "kernel",
+    "metrics": "metrics",
+    "pipeline": "pipeline",
+    "chardiff": "chardiff",
+    "sglsim": "similarity",
+    "sglalign": "aligner",
+    "sgldiff": "diff",
+    "sgltext": "segmentation",
+    "sglword": "worddiff",
+    "sglcmi": "magnitude",
+}
+
+for _old, _new in _ALIASES.items():
+    _module = importlib.import_module(f"sglalign.{_new}")
+    sys.modules[f"{__name__}.{_old}"] = _module
+    globals()[_old] = _module
+
+for _sub in ("align", "measure", "reorder", "render", "segment"):
+    _module = importlib.import_module(f"sglalign.plugins.{_sub}")
+    sys.modules[f"{__name__}.plugins.{_sub}"] = _module
+
+sys.modules[f"{__name__}.plugins"] = _pkg.plugins
+globals()["plugins"] = _pkg.plugins
+
+__version__ = _pkg.__version__
