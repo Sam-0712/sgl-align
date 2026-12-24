@@ -7,8 +7,8 @@
 !pyproject.toml
 !docs/
 !docs/**
-!src/
-!src/**
+!sglalign/
+!sglalign/**
 !.github/
 !.github/**
 

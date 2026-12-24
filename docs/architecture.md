@@ -35,8 +35,10 @@ public surface and import from the layers, not the other way round.
 
 ## Package layout
 
+The package lives at the repository root -- a flat layout with no `src/` wrapper.
+
 ```
-src/sglalign/          implementation
+sglalign/              implementation
   _types.py            data contracts
   contracts.py         configuration and protocols
   kernel.py            CompareEngine

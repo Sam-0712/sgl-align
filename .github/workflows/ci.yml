@@ -102,7 +102,7 @@ jobs:
           python - <<'PY'
           import pathlib
           bad = []
-          for path in pathlib.Path("src").rglob("*.py"):
+          for path in pathlib.Path("sglalign").rglob("*.py"):
               for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
                   if any(ord(ch) > 127 for ch in line):
                       bad.append(f"{path}:{lineno}")

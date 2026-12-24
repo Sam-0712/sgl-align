@@ -29,11 +29,8 @@ word = ["jieba>=0.42"]
 Homepage = "https://github.com/Sam-0712/sgl-align"
 Documentation = "https://github.com/Sam-0712/sgl-align/tree/main/docs"
 
-[tool.setuptools]
-package-dir = { "" = "src" }
-
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["."]
 include = ["sglalign*"]
 
 [tool.ruff]

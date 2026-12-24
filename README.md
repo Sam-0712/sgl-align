@@ -11,16 +11,13 @@ modules live under `sglalign`.
 ## Install
 
 ```bash
-pip install numpy
-pip install jieba            # only needed for word-level alignment
+pip install -e .             # from a checkout, at the repository root
+pip install jieba            # optional: only needed for word-level alignment
 ```
 
-The package root is `src/`, so either add it to `PYTHONPATH` or run from a
-checkout:
-
-```bash
-export PYTHONPATH=src         # PowerShell: $env:PYTHONPATH="src"
-```
+NumPy is installed as a dependency; `jieba` stays optional. The package sits at
+the repository root (flat layout, no `src/` wrapper), so from a checkout
+`import sglalign` also works without installing anything.
 
 ## Quick start
 
